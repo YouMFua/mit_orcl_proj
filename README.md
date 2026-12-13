@@ -65,14 +65,15 @@ All endpoints except the service ones need an `X-API-Key` header.
 Topics: `cs`, `ai`, `security`, `systems`, `networks`, `robotics`, `software`, `eess`, `quantum`
 (defined once in `app/topics.py`, with how arXiv and OpenAlex express each).
 
-Status codes you may see: `400`/`422` bad input, `401` missing or wrong key, `404` not found,
+Status codes you may see: `400`/`422` bad input, `401` missing or wrong key, `403` revoked key, `404` not found,
 `409` already saved / already followed, `429` rate limit, `503` external source unavailable.
 
 ## Design notes
 
-**API keys** (`app/auth.py`). Keys look like `pr_…` and are created on the server with
-`python -m app.keys create <name>`. The key is printed once; the database stores only its
-SHA-256 hash, so a leaked database does not leak working keys.
+**API keys** (`app/auth.py`, `app/keys.py`). Keys look like `pr_…` and are managed on the server
+with `python -m app.keys create|list|revoke|restore`. A new key is printed once; the database
+stores only its SHA-256 hash, so a leaked database does not leak working keys. A revoked key
+gets `403` (a real key that may not be used), unlike a wrong or missing key, which gets `401`.
 
 **Paper pool** (`app/pool.py`). arXiv has no "random" option and asks for 3 s between requests,
 so the API does not call it on every click. For each topic it downloads about 300 papers spread
@@ -121,7 +122,7 @@ The server runs a clone of this repo under systemd, behind Nginx. In short:
 ```bash
 sudo git clone https://github.com/YouMFua/mit_orcl_proj.git /opt/paperroulette
 sudo bash /opt/paperroulette/deploy/setup.sh      # once
-sudo bash /opt/paperroulette/deploy/create-key.sh <name>
+sudo bash /opt/paperroulette/deploy/keys.sh create <name>
 sudo bash /opt/paperroulette/deploy/update.sh     # after every push
 ```
 

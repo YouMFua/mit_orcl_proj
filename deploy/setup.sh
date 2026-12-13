@@ -68,4 +68,4 @@ echo "== web page on the main domain"
 cp "$APP/web/index.html" /var/www/html/index.html
 
 echo "== done. Create an API key with:"
-echo "   sudo bash $APP/deploy/create-key.sh <name>"
+echo "   sudo bash $APP/deploy/keys.sh create <name>"

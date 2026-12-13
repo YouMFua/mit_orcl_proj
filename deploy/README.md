@@ -42,8 +42,20 @@ doesn't own the repo, so the app reads the commit straight from `.git` (see `app
 3. Create an API key (printed once, keep it):
 
    ```bash
-   sudo bash /opt/paperroulette/deploy/create-key.sh <name>
+   sudo bash /opt/paperroulette/deploy/keys.sh create <name>
    ```
+
+## Managing keys
+
+```bash
+sudo bash /opt/paperroulette/deploy/keys.sh create <name>     # new key, printed once
+sudo bash /opt/paperroulette/deploy/keys.sh list              # ids, names, active or revoked
+sudo bash /opt/paperroulette/deploy/keys.sh revoke <id|name>  # ban: requests get 403
+sudo bash /opt/paperroulette/deploy/keys.sh restore <id|name> # undo
+```
+
+Revoking takes effect on the next request, no restart needed. The key's library, follows and
+log rows are kept, so a restore brings everything back. If two keys share a name, use the id.
 
 ## Every update
 
