@@ -2,6 +2,8 @@
 from contextlib import asynccontextmanager
 
 from fastapi import Depends, FastAPI, HTTPException, Query
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import RedirectResponse
 
 from app import __version__, db
 from app.auth import require_key
@@ -22,8 +24,24 @@ app = FastAPI(
     lifespan=lifespan,
 )
 
+# The web page lives on another origin (the main domain, or another port
+# locally), so the browser needs CORS headers to let it call the API.
+# Safe to allow any origin: every request still needs a valid X-API-Key.
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["*"],
+    allow_methods=["*"],
+    allow_headers=["X-API-Key", "Content-Type"],
+)
+
 
 # ---------- service endpoints: public, no key ----------
+
+@app.get("/", include_in_schema=False)
+def root():
+    """Opening the API in a browser shows the endpoint map."""
+    return RedirectResponse("/docs")
+
 
 @app.get("/health", tags=["service"])
 def health():
