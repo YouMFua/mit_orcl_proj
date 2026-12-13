@@ -2,13 +2,14 @@
 import logging
 from contextlib import asynccontextmanager
 
-from fastapi import Depends, FastAPI, HTTPException, Query
+from fastapi import Depends, FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import RedirectResponse
+from fastapi.responses import JSONResponse, RedirectResponse
 
 from app import __version__, db, pool
 from app.auth import require_key
-from app.sources import arxiv
+from app.routes import papers as papers_routes
+from app.sources import SourceUnavailable
 from app.version import git_commit
 
 
@@ -42,6 +43,13 @@ app.add_middleware(
 )
 
 
+
+@app.exception_handler(SourceUnavailable)
+async def source_unavailable(_request: Request, e: SourceUnavailable):
+    """Any endpoint whose external source fails answers 503 with the reason."""
+    return JSONResponse(status_code=503, content={"detail": f"{e}. Try again in a minute."})
+
+
 # ---------- service endpoints: public, no key ----------
 
 @app.get("/", include_in_schema=False)
@@ -70,23 +78,4 @@ def me(key: dict = Depends(require_key)):
     return {"key_id": key["id"], "name": key["name"]}
 
 
-@app.get("/papers/random", tags=["papers"])
-async def random_paper(
-    topic: str = Query("cs", description="one of: " + ", ".join(arxiv.TOPICS)),
-    days: int = Query(7, ge=1, le=30, description="look back this many days"),
-    key: dict = Depends(require_key),
-):
-    """A random arXiv paper submitted in the last `days` days.
-
-    Picked from a pool of recent papers that is refreshed about once an hour
-    (see app/pool.py); `pool` in the response says how old that pool is.
-    """
-    if topic not in arxiv.TOPICS:
-        raise HTTPException(400, f"Unknown topic. Use one of: {', '.join(arxiv.TOPICS)}")
-    try:
-        paper, pool_info = await pool.random_paper(topic, days)
-    except arxiv.SourceUnavailable as e:
-        raise HTTPException(503, f"{e}. Try again in a minute.")
-    if paper is None:
-        raise HTTPException(404, f"No {topic} papers in the last {days} days")
-    return {"paper": paper, "pool": pool_info}
+app.include_router(papers_routes.router)

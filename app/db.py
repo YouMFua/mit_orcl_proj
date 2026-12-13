@@ -22,6 +22,15 @@ CREATE TABLE IF NOT EXISTS paper_pool (
     papers     TEXT NOT NULL,   -- JSON list
     PRIMARY KEY (topic, days)
 );
+
+-- every paper we have seen, so lookups by id rarely need the source
+CREATE TABLE IF NOT EXISTS papers (
+    source    TEXT NOT NULL,
+    id        TEXT NOT NULL,
+    data      TEXT NOT NULL,   -- JSON, same shape as the API returns
+    cached_at TEXT NOT NULL DEFAULT (datetime('now')),
+    PRIMARY KEY (source, id)
+);
 """
 
 

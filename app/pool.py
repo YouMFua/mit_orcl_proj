@@ -16,11 +16,10 @@ Being in SQLite, the pool survives restarts.
 import asyncio
 import json
 import logging
-import random
 import time
 from datetime import datetime, timezone
 
-from app import db
+from app import db, papers as paper_cache
 from app.sources import arxiv
 
 POOL_TTL = 3600  # seconds before a pool counts as old and gets refreshed
@@ -48,6 +47,7 @@ def _save(topic: str, days: int, papers: list[dict]) -> float:
             "INSERT OR REPLACE INTO paper_pool (topic, days, fetched_at, papers) VALUES (?, ?, ?, ?)",
             (topic, days, now, json.dumps(papers, ensure_ascii=False)),
         )
+    paper_cache.remember(papers)
     return now
 
 
@@ -90,8 +90,8 @@ def refresh_in_background(topic: str, days: int) -> None:
     task.add_done_callback(_tasks.discard)
 
 
-async def random_paper(topic: str, days: int) -> tuple[dict | None, dict]:
-    """A random paper from the pool, plus info about the pool it came from."""
+async def get(topic: str, days: int) -> tuple[list[dict], dict]:
+    """All papers in the pool, plus info about the pool (size, when it was fetched)."""
     current = _load(topic, days)
     if current is None:
         current = await refresh(topic, days)
@@ -103,4 +103,4 @@ async def random_paper(topic: str, days: int) -> tuple[dict | None, dict]:
         "fetched_at": datetime.fromtimestamp(fetched_at, timezone.utc).isoformat(timespec="seconds"),
         "age_seconds": int(time.time() - fetched_at),
     }
-    return (random.choice(papers) if papers else None), info
+    return papers, info

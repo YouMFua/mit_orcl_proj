@@ -14,6 +14,9 @@ from datetime import datetime, timedelta, timezone
 
 import httpx
 
+from app.sources import SourceUnavailable
+from app.topics import TOPICS
+
 API_URL = "https://export.arxiv.org/api/query"
 TIMEOUT = 30  # seconds; big batches can be slow
 MIN_INTERVAL = 3  # seconds between calls, per arXiv's terms of use
@@ -24,25 +27,6 @@ NS = {
     "opensearch": "http://a9.com/-/spec/opensearch/1.1/",
 }
 
-# topic name -> arXiv categories (computer engineering and nearby STEM)
-# full list: https://arxiv.org/category_taxonomy
-TOPICS = {
-    "cs": ["cs.*"],
-    "ai": ["cs.AI", "cs.LG"],
-    "security": ["cs.CR"],
-    "systems": ["cs.AR", "cs.DC", "cs.OS"],
-    "networks": ["cs.NI"],
-    "robotics": ["cs.RO"],
-    "software": ["cs.SE", "cs.PL"],
-    "eess": ["eess.*"],
-    "quantum": ["quant-ph"],
-}
-
-
-class SourceUnavailable(Exception):
-    """arXiv did not answer or answered with something we cannot use."""
-
-
 _lock = asyncio.Lock()
 _last_call = 0.0
 
@@ -51,12 +35,12 @@ def _query(topic: str, days: int) -> str:
     now = datetime.now(timezone.utc)
     start = now - timedelta(days=days)
     fmt = "%Y%m%d%H%M"
-    cats = " OR ".join(f"cat:{c}" for c in TOPICS[topic])
+    cats = " OR ".join(f"cat:{c}" for c in TOPICS[topic]["arxiv"])
     return f"({cats}) AND submittedDate:[{start:{fmt}} TO {now:{fmt}}]"
 
 
 def _in_topic(paper: dict, topic: str) -> bool:
-    return any(fnmatch(cat, pattern) for cat in paper["categories"] for pattern in TOPICS[topic])
+    return any(fnmatch(cat, pattern) for cat in paper["categories"] for pattern in TOPICS[topic]["arxiv"])
 
 
 async def _fetch(params: dict) -> ET.Element:
@@ -130,3 +114,13 @@ async def fetch_spread(topic: str, days: int, chunks: int = 3, per_chunk: int = 
             seen.add(paper["id"])
             papers.append(paper)
     return papers
+
+
+async def get(paper_id: str) -> dict | None:
+    """One paper by its arXiv id (e.g. 2612.12701v1), or None if arXiv has no such paper."""
+    root = await _fetch({"id_list": paper_id, "max_results": 1})
+    entry = root.find("atom:entry", NS)
+    # for an unknown id arXiv returns an entry without a title instead of no entry
+    if entry is None or not _clean(entry.find("atom:title", NS)):
+        return None
+    return _parse_entry(entry)
