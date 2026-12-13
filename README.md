@@ -121,6 +121,7 @@ The server runs a clone of this repo under systemd, behind Nginx. In short:
 ```bash
 sudo git clone https://github.com/YouMFua/mit_orcl_proj.git /opt/paperroulette
 sudo bash /opt/paperroulette/deploy/setup.sh      # once
+sudo bash /opt/paperroulette/deploy/create-key.sh <name>
 sudo bash /opt/paperroulette/deploy/update.sh     # after every push
 ```
 

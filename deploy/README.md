@@ -42,7 +42,7 @@ doesn't own the repo, so the app reads the commit straight from `.git` (see `app
 3. Create an API key (printed once, keep it):
 
    ```bash
-   sudo -u paperroulette STATE_DIRECTORY=/var/lib/paperroulette /opt/paperroulette/.venv/bin/python -m app.keys create <name>
+   sudo bash /opt/paperroulette/deploy/create-key.sh <name>
    ```
 
 ## Every update
