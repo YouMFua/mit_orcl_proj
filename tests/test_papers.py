@@ -26,17 +26,32 @@ def test_bad_params(client, key):
     assert client.get("/papers/random?days=99", headers=key).status_code == 422
 
 
-def test_no_pool_and_source_down_is_503(client, key, fake_arxiv):
+def test_arxiv_down_falls_back_to_openalex(client, key, fake_arxiv):
     fake_arxiv.down = True
     r = client.get("/papers/random?topic=quantum", headers=key)
-    assert r.status_code == 503 and "429" in r.json()["detail"]
+    assert r.status_code == 200 and r.json()["pool"]["source"] == "openalex"
 
 
-def test_old_pool_is_served_when_source_down(client, key, fake_arxiv):
+def test_all_sources_down_is_503(client, key, fake_arxiv, fake_openalex):
+    fake_arxiv.down = fake_openalex.down = True
+    r = client.get("/papers/random?topic=quantum", headers=key)
+    assert r.status_code == 503
+    assert "429" in r.json()["detail"] and "503" in r.json()["detail"]
+
+
+def test_failed_source_is_left_alone_for_a_while(client, key, fake_arxiv):
+    fake_arxiv.down = True
+    client.get("/papers/random?topic=quantum", headers=key)
+    calls = fake_arxiv.calls
+    client.get("/papers/random?topic=networks", headers=key)  # another topic, same source
+    assert fake_arxiv.calls == calls
+
+
+def test_old_pool_is_served_when_sources_down(client, key, fake_arxiv, fake_openalex):
     client.get("/papers/random?topic=ai", headers=key)
     with db.connect() as conn:
         conn.execute("UPDATE paper_pool SET fetched_at = fetched_at - 7200")
-    fake_arxiv.down = True
+    fake_arxiv.down = fake_openalex.down = True
     r = client.get("/papers/random?topic=ai", headers=key)
     assert r.status_code == 200 and r.json()["pool"]["age_seconds"] >= 7200
 
@@ -58,3 +73,20 @@ def test_paper_by_id_from_source_and_404(client, key):
     assert client.get("/papers/arxiv/2612.00777v1", headers=key).json()["title"] == "Paper 777"
     assert client.get("/papers/arxiv/nonsense", headers=key).status_code == 404
     assert client.get("/papers/nowhere/1", headers=key).status_code == 422
+
+
+def test_search(client, key):
+    r = client.get("/papers/search?q=fpga&topic=systems&limit=3", headers=key).json()
+    assert r["count"] == 3 and r["papers"][0]["title"] == "fpga result 0"
+
+
+def test_search_results_are_cached_for_lookup(client, key, fake_openalex):
+    pid = client.get("/papers/search?q=fpga", headers=key).json()["papers"][0]["id"]
+    calls = fake_openalex.calls
+    assert client.get(f"/papers/openalex/{pid}", headers=key).status_code == 200
+    assert fake_openalex.calls == calls
+
+
+def test_search_validation(client, key):
+    assert client.get("/papers/search", headers=key).status_code == 422
+    assert client.get("/papers/search?q=x", headers=key).status_code == 422
