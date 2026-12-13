@@ -8,7 +8,7 @@ from fastapi.responses import JSONResponse, RedirectResponse
 
 from app import __version__, db, pool
 from app.auth import require_key
-from app.routes import papers as papers_routes
+from app.routes import library as library_routes, papers as papers_routes
 from app.sources import SourceUnavailable
 from app.version import git_commit
 
@@ -79,3 +79,4 @@ def me(key: dict = Depends(require_key)):
 
 
 app.include_router(papers_routes.router)
+app.include_router(library_routes.router)

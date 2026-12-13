@@ -31,6 +31,21 @@ CREATE TABLE IF NOT EXISTS papers (
     cached_at TEXT NOT NULL DEFAULT (datetime('now')),
     PRIMARY KEY (source, id)
 );
+
+-- papers a key has saved, with the user's own notes
+CREATE TABLE IF NOT EXISTS library (
+    id         INTEGER PRIMARY KEY,
+    key_id     INTEGER NOT NULL REFERENCES api_keys(id),
+    source     TEXT NOT NULL,
+    paper_id   TEXT NOT NULL,
+    paper      TEXT NOT NULL,          -- JSON snapshot, so the list never needs the source
+    note       TEXT NOT NULL DEFAULT '',
+    tags       TEXT NOT NULL DEFAULT '[]',  -- JSON list of strings
+    is_read    INTEGER NOT NULL DEFAULT 0,
+    added_at   TEXT NOT NULL DEFAULT (datetime('now')),
+    updated_at TEXT NOT NULL DEFAULT (datetime('now')),
+    UNIQUE (key_id, source, paper_id)
+);
 """
 
 
