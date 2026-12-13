@@ -6,7 +6,8 @@ hash, so a leaked database does not leak working keys.
 import hashlib
 import secrets
 
-from fastapi import Header, HTTPException
+from fastapi import HTTPException, Security
+from fastapi.security import APIKeyHeader
 
 from app import db
 
@@ -23,7 +24,12 @@ def create_key(name: str) -> str:
     return key
 
 
-def require_key(x_api_key: str | None = Header(default=None)) -> dict:
+# Declared as a security scheme so /docs shows an "Authorize" button.
+# auto_error=False: we raise our own 401 instead of FastAPI's default 403.
+api_key_header = APIKeyHeader(name="X-API-Key", auto_error=False)
+
+
+def require_key(x_api_key: str | None = Security(api_key_header)) -> dict:
     """FastAPI dependency: 401 unless X-API-Key matches a stored key."""
     if not x_api_key:
         raise HTTPException(401, "Missing X-API-Key header")
