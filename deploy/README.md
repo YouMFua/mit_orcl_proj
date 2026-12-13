@@ -37,8 +37,13 @@ never needs access to the (private) GitHub repo, and `.git` is there for `/versi
    sudo bash /opt/paperroulette/deploy/setup.sh
    ```
 
-   This moves the Lab 6 `api.` Nginx site aside, because the course work needs the same `api.` name.
-   The Lab 6 service itself keeps running on its own port; nothing routes to it any more.
+   The course work needs the same `api.` name Lab 6 used. The script disables every enabled
+   Nginx site that claims `api.<domain>` (moved to `/root/nginx-disabled-<time>/`, nothing deleted)
+   and refuses to reload Nginx if a name conflict remains. The Lab 6 service keeps running on
+   port 5106, but nothing routes to it any more.
+
+   To bring Lab 6 back later: move its link back into `/etc/nginx/sites-enabled/`, remove
+   `paperroulette-api.conf` from there, `sudo nginx -t`, `sudo systemctl reload nginx`.
 
 4. Create an API key (printed once, keep it):
 
