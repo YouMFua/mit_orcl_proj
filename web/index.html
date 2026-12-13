@@ -33,15 +33,13 @@
   .controls { display: flex; gap: 10px; flex-wrap: wrap; align-items: end; justify-content: center; }
   label { display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: var(--muted);
           text-transform: uppercase; letter-spacing: .06em; }
-  select, input { font: 15px var(--sans); text-transform: none; letter-spacing: 0; padding: 9px 10px;
+  select, input, textarea { font: 15px var(--sans); text-transform: none; letter-spacing: 0; padding: 9px 10px;
                   border: 1px solid var(--rule); border-radius: 6px; background: var(--card); color: var(--ink); }
   input[type=number] { width: 90px; }
   button { font: 600 15px var(--sans); padding: 10px 22px; border: 1px solid var(--ink); border-radius: 6px;
            background: var(--ink); color: var(--paper); cursor: pointer; }
   button:hover { background: transparent; color: var(--ink); }
   button:disabled { opacity: .6; cursor: progress; }
-  .key { margin-top: 14px; display: flex; justify-content: center; }
-  .key label { width: 100%; max-width: 420px; }
 
   /* the article */
   .card { margin-top: 30px; background: var(--card); border: 1px solid var(--rule); border-radius: 6px;
@@ -64,6 +62,47 @@
   .pool { margin-top: 14px; font-size: 12px; color: var(--muted); }
   .error { color: var(--error); }
   .hint { color: var(--muted); font-family: var(--serif); font-style: italic; }
+
+  /* section bar, like a newspaper's section index */
+  .sections { display: flex; justify-content: center; flex-wrap: wrap; gap: 4px 26px; margin: -8px 0 24px;
+              padding-bottom: 10px; border-bottom: 1px solid var(--rule); }
+  .sections a { font-size: 13px; font-weight: 700; letter-spacing: .1em; text-transform: uppercase;
+                color: var(--muted); text-decoration: none; padding: 4px 0; border-bottom: 2px solid transparent; }
+  .sections a:hover { color: var(--ink); }
+  .sections a.active { color: var(--ink); border-bottom-color: var(--accent); }
+  section[hidden] { display: none; }
+  .section-title { font: 700 22px var(--serif); margin: 30px 0 4px; }
+  .section-note { color: var(--muted); font: italic 15px var(--serif); margin: 10px 0 8px; }
+
+  /* compact entries for lists (search, feed, library) */
+  .list { margin-top: 12px; background: var(--card); border: 1px solid var(--rule); border-radius: 6px; padding: 4px 28px; }
+  .list:empty { display: none; }
+  .entry { padding: 20px 0; border-bottom: 1px solid var(--rule); }
+  .entry:last-child { border-bottom: 0; }
+  .entry h3 { margin: 4px 0 6px; font: 700 20px/1.3 var(--serif); }
+  .entry .byline { border: 0; padding: 0; margin: 0 0 8px; font-size: 14px; }
+  .excerpt { margin: 0 0 10px; font: 15px/1.6 var(--serif); }
+  .actions { display: flex; flex-wrap: wrap; gap: 6px 18px; align-items: center; }
+  .actions a, .linkbtn { font: 700 12px var(--sans); letter-spacing: .08em; text-transform: uppercase; color: var(--ink);
+                         background: none; border: 0; padding: 0; cursor: pointer; text-decoration: underline;
+                         text-decoration-color: var(--accent); text-underline-offset: 4px; border-radius: 0; }
+  .actions a:hover, .linkbtn:hover { color: var(--accent); background: none; }
+  .linkbtn:disabled { text-decoration: none; color: var(--muted); cursor: default; opacity: 1; }
+  .links .linkbtn { margin-right: 18px; font-size: 13px; }
+
+  /* chips for followed topics and library filters */
+  .chips { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0 4px; }
+  .chip { font: 600 13px var(--sans); padding: 6px 12px; border-radius: 99px; border: 1px solid var(--rule);
+          background: var(--card); color: var(--ink); }
+  .chip:hover { border-color: var(--ink); background: var(--card); color: var(--ink); }
+  .chip.on { background: var(--ink); color: var(--paper); border-color: var(--ink); }
+  .search-row { display: flex; gap: 10px; flex-wrap: wrap; align-items: end; }
+  .search-row label:first-child { flex: 1 1 260px; }
+  .note { width: 100%; min-height: 54px; margin: 6px 0 8px; font: 15px/1.5 var(--serif); resize: vertical; }
+  .tags-input { width: 100%; max-width: 320px; font-size: 13px; padding: 6px 8px; margin-bottom: 10px; }
+  .read-mark { font-size: 11px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+  .footer-key { margin-top: 40px; padding-top: 16px; border-top: 1px solid var(--rule); display: flex; justify-content: center; }
+  .footer-key label { width: 100%; max-width: 420px; }
 </style>
 </head>
 <body>
@@ -72,30 +111,65 @@
     <h1>PaperRoulette</h1>
     <div class="dateline">
       <span id="today"></span>
-      <span>Computer science &amp; engineering from arXiv</span>
+      <span>Computer science &amp; engineering from arXiv and OpenAlex</span>
       <span id="status">API: checking…</span>
     </div>
   </header>
   <p class="tagline">A random paper, freshly submitted in the last few days.</p>
 
-  <div class="controls">
-    <label>Topic <select id="topic">
-      <option value="cs">All computer science</option>
-      <option value="ai">AI &amp; machine learning</option>
-      <option value="security">Security</option>
-      <option value="systems">Hardware &amp; systems</option>
-      <option value="networks">Networks</option>
-      <option value="robotics">Robotics</option>
-      <option value="software">Software engineering</option>
-      <option value="eess">Electrical engineering</option>
-      <option value="quantum">Quantum</option>
-    </select></label>
-    <label>Last N days <input id="days" type="number" min="1" max="30" value="7"></label>
-    <button id="spin">Random paper</button>
-  </div>
-  <div class="key"><label>API key <input id="key" type="password" placeholder="pr_…" autocomplete="off"></label></div>
+  <nav class="sections">
+    <a href="#roulette">Roulette</a>
+    <a href="#search">Search</a>
+    <a href="#feed">My feed</a>
+    <a href="#library">Library</a>
+  </nav>
 
-  <div id="out"></div>
+  <!-- Roulette -->
+  <section id="roulette">
+    <div class="controls">
+      <label>Topic <select id="topic"></select></label>
+      <label>Last N days <input id="days" type="number" min="1" max="30" value="7"></label>
+      <button id="spin">Random paper</button>
+    </div>
+    <div id="out"></div>
+  </section>
+
+  <!-- Search -->
+  <section id="search" hidden>
+    <form id="search-form" class="search-row">
+      <label>Search papers <input id="q" type="search" placeholder="e.g. FPGA accelerator" required minlength="2"></label>
+      <label>Topic <select id="search-topic"><option value="">Any</option></select></label>
+      <label>Published within <select id="search-days">
+        <option value="30">a month</option><option value="90">3 months</option><option value="365" selected>a year</option>
+      </select></label>
+      <button>Search</button>
+    </form>
+    <p class="section-note" id="search-note"></p>
+    <div class="list" id="search-results"></div>
+  </section>
+
+  <!-- Feed -->
+  <section id="feed" hidden>
+    <h2 class="section-title">Topics you follow</h2>
+    <p class="section-note">Tap a topic to follow or unfollow it. The feed shows the newest papers from all of them.</p>
+    <div class="chips" id="follow-chips"></div>
+    <p class="section-note" id="feed-note"></p>
+    <div class="list" id="feed-list"></div>
+  </section>
+
+  <!-- Library -->
+  <section id="library" hidden>
+    <h2 class="section-title">Your library</h2>
+    <div class="chips" id="library-filter">
+      <button class="chip on" data-filter="">All</button>
+      <button class="chip" data-filter="false">Unread</button>
+      <button class="chip" data-filter="true">Read</button>
+    </div>
+    <p class="section-note" id="library-note"></p>
+    <div class="list" id="library-list"></div>
+  </section>
+
+  <div class="footer-key"><label>API key <input id="key" type="password" placeholder="pr_…" autocomplete="off"></label></div>
 </main>
 
 <script>
@@ -104,42 +178,112 @@
     ? `http://${location.hostname}:5110`
     : `${location.protocol}//api.${location.hostname}`;
 
-  const $ = (id) => document.getElementById(id);
-  const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+  const TOPICS = {
+    cs: "All computer science", ai: "AI & machine learning", security: "Security",
+    systems: "Hardware & systems", networks: "Networks", robotics: "Robotics",
+    software: "Software engineering", eess: "Electrical engineering", quantum: "Quantum",
+  };
 
+  const $ = (id) => document.getElementById(id);
+  const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+  const papers = new Map();      // "source/id" -> paper, for the Save buttons
+  const saved = new Set();       // "source/id" of papers already in the library
+
+  // ---------- API helper ----------
+  async function api(path, { method = "GET", body } = {}) {
+    const key = $("key").value.trim();
+    if (!key) throw new Error("Enter your API key at the bottom of the page first.");
+    const r = await fetch(API + path, {
+      method,
+      headers: { "X-API-Key": key, ...(body ? { "Content-Type": "application/json" } : {}) },
+      body: body ? JSON.stringify(body) : undefined,
+    });
+    if (r.status === 204) return null;
+    const data = await r.json();
+    if (!r.ok) throw new Error(`${r.status}: ${typeof data.detail === "string" ? data.detail : JSON.stringify(data.detail)}`);
+    return data;
+  }
+
+  // ---------- small formatters ----------
+  const fmtAuthors = (a) => a.length > 4 ? a.slice(0, 4).join(", ") + " et al." : a.join(", ");
+  const fmtDate = (d) => d ? new Date(d).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" }) : "";
+  const excerpt = (t, n = 280) => t.length > n ? t.slice(0, t.lastIndexOf(" ", n)) + "…" : t;
+  const pageLabel = (p) => p.source === "arxiv" ? "arXiv page" : "Publisher page";
+  const pkey = (p) => `${p.source}/${p.id}`;
+
+  function saveButton(p) {
+    papers.set(pkey(p), p);
+    return saved.has(pkey(p))
+      ? `<button class="linkbtn" disabled>In library</button>`
+      : `<button class="linkbtn" data-action="save" data-paper="${esc(pkey(p))}">Save to library</button>`;
+  }
+
+  function paperLinks(p) {
+    return `<a href="${esc(p.url)}" target="_blank" rel="noopener">${pageLabel(p)}</a>` +
+      (p.pdf_url ? `<a href="${esc(p.pdf_url)}" target="_blank" rel="noopener">PDF</a>` : "");
+  }
+
+  function entry(p, { kicker = "", extra = "" } = {}) {
+    return `<div class="entry">
+      ${kicker ? `<div class="kicker">${esc(kicker)}</div>` : ""}
+      <h3>${esc(p.title)}</h3>
+      <div class="byline">By ${esc(fmtAuthors(p.authors))} · ${esc(fmtDate(p.published))}</div>
+      ${p.summary ? `<p class="excerpt">${esc(excerpt(p.summary))}</p>` : ""}
+      ${extra}
+      <div class="actions">${paperLinks(p)}${extra ? "" : saveButton(p)}</div>
+    </div>`;
+  }
+
+  const showError = (el, e) => { $(el).innerHTML = `<div class="entry error">${esc(e.message)}</div>`; };
+
+  // ---------- setup ----------
   $("today").textContent = new Date().toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long", year: "numeric" });
+  for (const [value, label] of Object.entries(TOPICS)) {
+    $("topic").add(new Option(label, value));
+    $("search-topic").add(new Option(label, value));
+  }
   $("key").value = localStorage.getItem("apiKey") || "";
-  $("key").addEventListener("change", () => localStorage.setItem("apiKey", $("key").value.trim()));
+  $("key").addEventListener("change", () => { localStorage.setItem("apiKey", $("key").value.trim()); loadSaved(); });
 
   fetch(`${API}/version`).then((r) => r.json())
     .then((v) => $("status").innerHTML = `API <b>v${esc(v.version)}</b> · commit <b>${esc(v.commit)}</b>`)
     .catch(() => $("status").innerHTML = `<span class="error">API unreachable at ${esc(API)}</span>`);
 
+  async function loadSaved() {
+    try {
+      saved.clear();
+      for (const item of await api("/library")) saved.add(pkey(item.paper));
+    } catch { /* no key yet: nothing to mark */ }
+  }
+
+  // ---------- sections (#roulette, #search, #feed, #library) ----------
+  function showSection() {
+    const name = (location.hash || "#roulette").slice(1);
+    for (const s of document.querySelectorAll("main > section")) s.hidden = s.id !== name;
+    for (const a of document.querySelectorAll(".sections a")) a.classList.toggle("active", a.hash === "#" + name);
+    if (name === "feed") loadFeed();
+    if (name === "library") loadLibrary();
+  }
+  window.addEventListener("hashchange", showSection);
+
+  // ---------- roulette ----------
   $("spin").addEventListener("click", async () => {
-    const key = $("key").value.trim();
-    if (!key) { $("out").innerHTML = `<div class="card error">Enter your API key first.</div>`; return; }
-    localStorage.setItem("apiKey", key);
     $("spin").disabled = true; $("spin").textContent = "Spinning…";
-    $("out").innerHTML = `<div class="card hint">Picking a paper… (the first pick for a topic downloads papers from arXiv and can take ~15 s)</div>`;
+    $("out").innerHTML = `<div class="card hint">Picking a paper… (the first pick for a topic downloads papers and can take ~15 s)</div>`;
     try {
       const q = new URLSearchParams({ topic: $("topic").value, days: $("days").value });
-      const r = await fetch(`${API}/papers/random?${q}`, { headers: { "X-API-Key": key } });
-      const body = await r.json();
-      if (!r.ok) throw new Error(`${r.status}: ${typeof body.detail === "string" ? body.detail : JSON.stringify(body.detail)}`);
-      const data = body.paper;
+      const body = await api(`/papers/random?${q}`);
+      const p = body.paper;
       const mins = Math.round(body.pool.age_seconds / 60);
-      const poolNote = `Picked from ${body.pool.size} recent papers, updated ${mins < 1 ? "just now" : mins + " min ago"}.`;
-      const authors = data.authors.length > 4 ? data.authors.slice(0, 4).join(", ") + " et al." : data.authors.join(", ");
-      const topicName = $("topic").selectedOptions[0].textContent;
-      const date = new Date(data.published).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" });
+      const from = body.pool.source === "openalex" ? "OpenAlex (arXiv was unavailable)" : "arXiv";
+      const poolNote = `Picked from ${body.pool.size} recent papers from ${from}, updated ${mins < 1 ? "just now" : mins + " min ago"}.`;
       $("out").innerHTML = `<article class="card">
-        <div class="kicker">${esc(topicName)}</div>
-        <h2>${esc(data.title)}</h2>
-        <div class="byline">By ${esc(authors)} · ${esc(date)}</div>
-        <p class="summary">${esc(data.summary)}</p>
-        <div class="cats">${data.categories.map((c) => `<span>${esc(c)}</span>`).join("")}</div>
-        <div class="links"><a href="${esc(data.url)}" target="_blank" rel="noopener">arXiv page</a>${
-          data.pdf_url ? `<a href="${esc(data.pdf_url)}" target="_blank" rel="noopener">PDF</a>` : ""}</div>
+        <div class="kicker">${esc(TOPICS[$("topic").value])}</div>
+        <h2>${esc(p.title)}</h2>
+        <div class="byline">By ${esc(fmtAuthors(p.authors))} · ${esc(fmtDate(p.published))}</div>
+        <p class="summary">${esc(p.summary)}</p>
+        <div class="cats">${p.categories.map((c) => `<span>${esc(c)}</span>`).join("")}</div>
+        <div class="links">${paperLinks(p)}${saveButton(p)}</div>
         <div class="pool">${esc(poolNote)}</div>
       </article>`;
     } catch (e) {
@@ -148,6 +292,100 @@
       $("spin").disabled = false; $("spin").textContent = "Random paper";
     }
   });
+
+  // ---------- search ----------
+  $("search-form").addEventListener("submit", async (ev) => {
+    ev.preventDefault();
+    $("search-note").textContent = "Searching…";
+    $("search-results").innerHTML = "";
+    try {
+      const q = new URLSearchParams({ q: $("q").value, days: $("search-days").value, limit: 20 });
+      if ($("search-topic").value) q.set("topic", $("search-topic").value);
+      const body = await api(`/papers/search?${q}`);
+      $("search-note").textContent = body.count ? `${body.count} best matches for “${body.query}”` : `Nothing found for “${body.query}”.`;
+      $("search-results").innerHTML = body.papers.map((p) => entry(p, { kicker: p.categories[0] || "" })).join("");
+    } catch (e) { $("search-note").textContent = ""; showError("search-results", e); }
+  });
+
+  // ---------- feed ----------
+  async function loadFeed() {
+    try {
+      const follows = new Set((await api("/follows")).map((f) => f.topic));
+      $("follow-chips").innerHTML = Object.entries(TOPICS).map(([t, label]) =>
+        `<button class="chip ${follows.has(t) ? "on" : ""}" data-action="follow" data-topic="${t}">${esc(label)}</button>`).join("");
+      if (!follows.size) { $("feed-note").textContent = "Follow a topic to fill your feed."; $("feed-list").innerHTML = ""; return; }
+      $("feed-note").textContent = "Loading your feed…";
+      const body = await api("/feed?limit=30");
+      const down = body.unavailable.map((u) => TOPICS[u.topic]).join(", ");
+      $("feed-note").textContent = `${body.papers.length} newest papers from ${body.topics.length} topic(s).` + (down ? ` Unavailable right now: ${down}.` : "");
+      $("feed-list").innerHTML = body.papers.map((p) => entry(p, { kicker: p.topics.map((t) => TOPICS[t]).join(" · ") })).join("");
+    } catch (e) { $("feed-note").textContent = ""; showError("feed-list", e); }
+  }
+
+  // ---------- library ----------
+  let libraryFilter = "";
+  async function loadLibrary() {
+    try {
+      const items = await api("/library" + (libraryFilter ? `?read=${libraryFilter}` : ""));
+      $("library-note").textContent = items.length ? `${items.length} saved paper(s).` : "Nothing here yet. Save papers from the roulette, search or your feed.";
+      $("library-list").innerHTML = items.map((it) => entry(it.paper, {
+        kicker: it.read ? "Read" : "Unread",
+        extra: `<textarea class="note" data-action="note" data-id="${it.id}" placeholder="Your notes…">${esc(it.note)}</textarea>
+          <input class="tags-input" data-action="tags" data-id="${it.id}" placeholder="tags, comma separated" value="${esc(it.tags.join(", "))}">
+          <div class="actions" style="margin-bottom:10px">
+            <button class="linkbtn" data-action="toggle-read" data-id="${it.id}" data-read="${it.read}">${it.read ? "Mark unread" : "Mark read"}</button>
+            <button class="linkbtn" data-action="remove" data-id="${it.id}">Remove</button>
+          </div>`,
+      })).join("");
+    } catch (e) { $("library-note").textContent = ""; showError("library-list", e); }
+  }
+
+  // ---------- one click handler for all the buttons above ----------
+  document.addEventListener("click", async (ev) => {
+    const el = ev.target.closest("[data-action], [data-filter]");
+    if (!el) return;
+    try {
+      if (el.dataset.filter !== undefined) {
+        libraryFilter = el.dataset.filter;
+        for (const c of $("library-filter").children) c.classList.toggle("on", c === el);
+        return loadLibrary();
+      }
+      const action = el.dataset.action;
+      if (action === "save") {
+        const p = papers.get(el.dataset.paper);
+        el.disabled = true; el.textContent = "Saving…";
+        try { await api("/library", { method: "POST", body: { source: p.source, paper_id: p.id } }); }
+        catch (e) { if (!e.message.startsWith("409")) { el.disabled = false; el.textContent = "Save to library"; throw e; } }
+        saved.add(el.dataset.paper);
+        el.textContent = "In library";
+      } else if (action === "follow") {
+        const on = el.classList.contains("on");
+        await (on ? api(`/follows/${el.dataset.topic}`, { method: "DELETE" })
+                  : api("/follows", { method: "POST", body: { topic: el.dataset.topic } }));
+        loadFeed();
+      } else if (action === "toggle-read") {
+        await api(`/library/${el.dataset.id}`, { method: "PATCH", body: { read: el.dataset.read !== "true" } });
+        loadLibrary();
+      } else if (action === "remove") {
+        if (!confirm("Remove this paper from your library?")) return;
+        await api(`/library/${el.dataset.id}`, { method: "DELETE" });
+        loadLibrary(); loadSaved();
+      }
+    } catch (e) { alert(e.message); }
+  });
+
+  // notes and tags save when you leave the field
+  document.addEventListener("change", async (ev) => {
+    const el = ev.target;
+    if (el.dataset.action === "note" || el.dataset.action === "tags") {
+      const body = el.dataset.action === "note" ? { note: el.value } : { tags: el.value.split(",") };
+      try { await api(`/library/${el.dataset.id}`, { method: "PATCH", body }); el.style.borderColor = ""; }
+      catch (e) { el.style.borderColor = "var(--error)"; alert(e.message); }
+    }
+  });
+
+  loadSaved();
+  showSection();
 </script>
 </body>
 </html>
