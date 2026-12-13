@@ -1,0 +1,21 @@
+[Unit]
+Description=PaperRoulette API (course work)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=paperroulette
+Group=paperroulette
+WorkingDirectory=/opt/paperroulette
+# only localhost: Nginx is the only way in from outside
+ExecStart=/opt/paperroulette/.venv/bin/uvicorn app.main:app --host 127.0.0.1 --port 5110
+# /var/lib/paperroulette, owned by the service user; app/db.py reads STATE_DIRECTORY
+StateDirectory=paperroulette
+# optional settings: OPENALEX_API_KEY, RATE_LIMIT, RATE_WINDOW ("-" = fine if missing)
+EnvironmentFile=-/etc/paperroulette.env
+Environment=PYTHONUNBUFFERED=1
+Restart=always
+RestartSec=3
+
+[Install]
+WantedBy=multi-user.target
