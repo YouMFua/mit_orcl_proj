@@ -2,7 +2,7 @@
 import pytest
 from fastapi.testclient import TestClient
 
-from app import auth, db, pool
+from app import auth, db, pool, ratelimit
 from app.sources import SourceUnavailable, arxiv, openalex
 
 
@@ -78,6 +78,7 @@ def client(tmp_path, monkeypatch, fake_arxiv, fake_openalex):
     monkeypatch.setattr(db, "DB_PATH", tmp_path / "test.db")
     monkeypatch.setattr(pool, "_failed_at", {})
     monkeypatch.setattr(pool, "_locks", {})
+    monkeypatch.setattr(ratelimit, "_hits", {})  # every test's database starts again at key id 1
     from app.main import app
     with TestClient(app) as c:
         yield c
