@@ -11,7 +11,8 @@ CREATE TABLE IF NOT EXISTS api_keys (
     id         INTEGER PRIMARY KEY,
     name       TEXT NOT NULL,
     key_hash   TEXT NOT NULL UNIQUE,
-    created_at TEXT NOT NULL DEFAULT (datetime('now'))
+    created_at TEXT NOT NULL DEFAULT (datetime('now')),
+    revoked_at TEXT                -- set = banned: the key gets 403, its data is kept
 );
 
 -- cached arXiv papers per (topic, days), see app/pool.py
@@ -77,6 +78,17 @@ def connect() -> sqlite3.Connection:
     return conn
 
 
+# Columns added after a table first went live. CREATE TABLE IF NOT EXISTS
+# doesn't change a table that already exists, so add them here if missing.
+MIGRATIONS = [
+    ("api_keys", "revoked_at", "TEXT"),
+]
+
+
 def init() -> None:
     with connect() as conn:
         conn.executescript(SCHEMA)
+        for table, column, sql_type in MIGRATIONS:
+            existing = {row["name"] for row in conn.execute(f"PRAGMA table_info({table})")}
+            if column not in existing:
+                conn.execute(f"ALTER TABLE {table} ADD COLUMN {column} {sql_type}")

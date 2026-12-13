@@ -29,13 +29,31 @@ def create_key(name: str) -> str:
 api_key_header = APIKeyHeader(name="X-API-Key", auto_error=False)
 
 
+def find_keys(which: str) -> list[dict]:
+    """Keys matching an id ("3") or a name ("friend")."""
+    with db.connect() as conn:
+        rows = conn.execute(
+            "SELECT id, name, created_at, revoked_at FROM api_keys WHERE id = ? OR name = ?",
+            (int(which) if which.isdigit() else -1, which),
+        ).fetchall()
+    return [dict(r) for r in rows]
+
+
+def set_revoked(key_id: int, revoked: bool) -> None:
+    with db.connect() as conn:
+        conn.execute(
+            "UPDATE api_keys SET revoked_at = CASE WHEN ? THEN datetime('now') END WHERE id = ?",
+            (revoked, key_id),
+        )
+
+
 def require_key(
     request: Request,
     response: Response,
     x_api_key: str | None = Security(api_key_header),
 ) -> dict:
     """FastAPI dependency: 401 unless X-API-Key matches a stored key,
-    429 if that key went over its rate limit.
+    403 if that key was revoked, 429 if it went over its rate limit.
 
     It also notes the key on request.state, so the request log can say who called.
     """
@@ -43,11 +61,14 @@ def require_key(
         raise HTTPException(401, "Missing X-API-Key header")
     with db.connect() as conn:
         row = conn.execute(
-            "SELECT id, name FROM api_keys WHERE key_hash = ?", (hash_key(x_api_key),)
+            "SELECT id, name, revoked_at FROM api_keys WHERE key_hash = ?", (hash_key(x_api_key),)
         ).fetchone()
     if row is None:
         raise HTTPException(401, "Invalid API key")
-    key = dict(row)
+    if row["revoked_at"]:
+        # a real key that was banned: 403 (we know who you are, you may not), not 401
+        raise HTTPException(403, "This API key has been revoked")
+    key = {"id": row["id"], "name": row["name"]}
     request.state.key = key
 
     allowed, remaining, retry_after = ratelimit.check(key["id"])
