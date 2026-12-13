@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PaperRoulette</title>
+<style>
+  :root {
+    --bg: #f6f5f1; --card: #fff; --text: #1d1d1f; --muted: #6b6b70;
+    --accent: #2b5cd9; --accent-hover: #1f47b0; --border: #e2e0da; --error: #b3261e;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg: #15161a; --card: #1f2026; --text: #ececf1; --muted: #9a9aa3;
+            --accent: #6d93ff; --accent-hover: #8aa8ff; --border: #2e2f36; --error: #ff8a80; }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 16px/1.55 system-ui, -apple-system, "Segoe UI", sans-serif;
+         background: var(--bg); color: var(--text); }
+  main { max-width: 760px; margin: 0 auto; padding: 40px 20px 60px; }
+  header { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+  h1 { margin: 0; font-size: 28px; letter-spacing: -0.5px; }
+  .status { font-size: 13px; color: var(--muted); }
+  .status b { color: var(--text); font-weight: 600; }
+  .tagline { color: var(--muted); margin: 4px 0 28px; }
+  .controls { display: flex; gap: 10px; flex-wrap: wrap; align-items: end; }
+  label { display: flex; flex-direction: column; gap: 4px; font-size: 13px; color: var(--muted); }
+  select, input { font: inherit; padding: 9px 10px; border: 1px solid var(--border); border-radius: 8px;
+                  background: var(--card); color: var(--text); }
+  input[type=number] { width: 90px; }
+  button { font: inherit; font-weight: 600; padding: 10px 20px; border: 0; border-radius: 8px;
+           background: var(--accent); color: #fff; cursor: pointer; }
+  button:hover { background: var(--accent-hover); }
+  button:disabled { opacity: .6; cursor: progress; }
+  .key { margin-top: 14px; }
+  .key input { width: 100%; max-width: 420px; }
+  .card { margin-top: 28px; background: var(--card); border: 1px solid var(--border);
+          border-radius: 12px; padding: 24px; }
+  .card h2 { margin: 0 0 8px; font-size: 21px; line-height: 1.3; }
+  .meta { color: var(--muted); font-size: 14px; margin-bottom: 14px; }
+  .cats { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 14px; }
+  .cats span { font-size: 12px; padding: 2px 8px; border-radius: 99px; border: 1px solid var(--border); color: var(--muted); }
+  .summary { margin: 0 0 18px; }
+  .links a { color: var(--accent); margin-right: 16px; font-weight: 600; text-decoration: none; }
+  .links a:hover { text-decoration: underline; }
+  .error { color: var(--error); }
+  .hint { color: var(--muted); }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>PaperRoulette</h1>
+    <div class="status" id="status">API: checking…</div>
+  </header>
+  <p class="tagline">A random computer engineering or science paper from arXiv, submitted in the last few days.</p>
+
+  <div class="controls">
+    <label>Topic <select id="topic">
+      <option value="cs">All computer science</option>
+      <option value="ai">AI &amp; machine learning</option>
+      <option value="security">Security</option>
+      <option value="systems">Hardware &amp; systems</option>
+      <option value="networks">Networks</option>
+      <option value="robotics">Robotics</option>
+      <option value="software">Software engineering</option>
+      <option value="eess">Electrical engineering</option>
+      <option value="quantum">Quantum</option>
+    </select></label>
+    <label>Last N days <input id="days" type="number" min="1" max="30" value="7"></label>
+    <button id="spin">Random paper</button>
+  </div>
+  <div class="key"><label>API key <input id="key" type="password" placeholder="pr_…" autocomplete="off"></label></div>
+
+  <div id="out"></div>
+</main>
+
+<script>
+  // Same rule as Lab 6: on https://X the API is https://api.X; locally it runs on port 5110.
+  const API = location.hostname === "localhost" || location.hostname === "127.0.0.1"
+    ? `http://${location.hostname}:5110`
+    : `${location.protocol}//api.${location.hostname}`;
+
+  const $ = (id) => document.getElementById(id);
+  const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+
+  $("key").value = localStorage.getItem("apiKey") || "";
+  $("key").addEventListener("change", () => localStorage.setItem("apiKey", $("key").value.trim()));
+
+  fetch(`${API}/version`).then((r) => r.json())
+    .then((v) => $("status").innerHTML = `API <b>v${esc(v.version)}</b> · commit <b>${esc(v.commit)}</b>`)
+    .catch(() => $("status").innerHTML = `<span class="error">API unreachable at ${esc(API)}</span>`);
+
+  $("spin").addEventListener("click", async () => {
+    const key = $("key").value.trim();
+    if (!key) { $("out").innerHTML = `<div class="card error">Enter your API key first.</div>`; return; }
+    localStorage.setItem("apiKey", key);
+    $("spin").disabled = true; $("spin").textContent = "Spinning…";
+    $("out").innerHTML = `<div class="card hint">Asking arXiv… (takes a few seconds)</div>`;
+    try {
+      const q = new URLSearchParams({ topic: $("topic").value, days: $("days").value });
+      const r = await fetch(`${API}/papers/random?${q}`, { headers: { "X-API-Key": key } });
+      const data = await r.json();
+      if (!r.ok) throw new Error(`${r.status}: ${typeof data.detail === "string" ? data.detail : JSON.stringify(data.detail)}`);
+      const authors = data.authors.length > 4 ? data.authors.slice(0, 4).join(", ") + " et al." : data.authors.join(", ");
+      $("out").innerHTML = `<article class="card">
+        <h2>${esc(data.title)}</h2>
+        <div class="meta">${esc(authors)} · ${esc(new Date(data.published).toLocaleDateString())}</div>
+        <div class="cats">${data.categories.map((c) => `<span>${esc(c)}</span>`).join("")}</div>
+        <p class="summary">${esc(data.summary)}</p>
+        <div class="links"><a href="${esc(data.url)}" target="_blank" rel="noopener">arXiv page</a>${
+          data.pdf_url ? `<a href="${esc(data.pdf_url)}" target="_blank" rel="noopener">PDF</a>` : ""}</div>
+      </article>`;
+    } catch (e) {
+      $("out").innerHTML = `<div class="card error">${esc(e.message)}</div>`;
+    } finally {
+      $("spin").disabled = false; $("spin").textContent = "Random paper";
+    }
+  });
+</script>
+</body>
+</html>
