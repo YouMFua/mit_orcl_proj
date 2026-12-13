@@ -54,6 +54,20 @@ CREATE TABLE IF NOT EXISTS follows (
     created_at TEXT NOT NULL DEFAULT (datetime('now')),
     PRIMARY KEY (key_id, topic)
 );
+
+-- one row per request: who (key), when, which endpoint, result (app/requestlog.py)
+CREATE TABLE IF NOT EXISTS request_log (
+    id          INTEGER PRIMARY KEY,
+    at          TEXT NOT NULL,     -- UTC, ISO 8601 with milliseconds
+    key_id      INTEGER,           -- NULL for public endpoints and rejected keys
+    method      TEXT NOT NULL,
+    path        TEXT NOT NULL,
+    query       TEXT NOT NULL,
+    status      INTEGER NOT NULL,
+    duration_ms INTEGER NOT NULL,
+    client_ip   TEXT
+);
+CREATE INDEX IF NOT EXISTS request_log_key_at ON request_log (key_id, at);
 """
 
 

@@ -2,13 +2,12 @@
 import logging
 from contextlib import asynccontextmanager
 
-from fastapi import Depends, FastAPI, Request
+from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse, RedirectResponse
 
-from app import __version__, db, pool
-from app.auth import require_key
-from app.routes import follows as follows_routes, library as library_routes, papers as papers_routes
+from app import __version__, db, pool, requestlog
+from app.routes import account as account_routes, follows as follows_routes, library as library_routes, papers as papers_routes
 from app.sources import SourceUnavailable
 from app.version import git_commit
 
@@ -22,6 +21,7 @@ logging.getLogger("paperroulette").setLevel(logging.INFO)
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
     db.init()
+    requestlog.prune()
     # fill the default pool (what the web page asks for first) in the background
     pool.refresh_in_background("cs", 7)
     yield
@@ -37,6 +37,8 @@ app = FastAPI(
 # The web page lives on another origin (the main domain, or another port
 # locally), so the browser needs CORS headers to let it call the API.
 # Safe to allow any origin: every request still needs a valid X-API-Key.
+app.middleware("http")(requestlog.middleware)
+# added last = runs first, so CORS headers are on every response, even logged errors
 app.add_middleware(
     CORSMiddleware,
     allow_origins=["*"],
@@ -74,12 +76,8 @@ def version():
 
 # ---------- API endpoints: X-API-Key required ----------
 
-@app.get("/me", tags=["account"])
-def me(key: dict = Depends(require_key)):
-    """Which key is making the request."""
-    return {"key_id": key["id"], "name": key["name"]}
 
-
+app.include_router(account_routes.router)
 app.include_router(papers_routes.router)
 app.include_router(library_routes.router)
 app.include_router(follows_routes.router)
