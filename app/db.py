@@ -46,6 +46,14 @@ CREATE TABLE IF NOT EXISTS library (
     updated_at TEXT NOT NULL DEFAULT (datetime('now')),
     UNIQUE (key_id, source, paper_id)
 );
+
+-- topics a key follows; GET /feed merges their newest papers
+CREATE TABLE IF NOT EXISTS follows (
+    key_id     INTEGER NOT NULL REFERENCES api_keys(id),
+    topic      TEXT NOT NULL,
+    created_at TEXT NOT NULL DEFAULT (datetime('now')),
+    PRIMARY KEY (key_id, topic)
+);
 """
 
 
