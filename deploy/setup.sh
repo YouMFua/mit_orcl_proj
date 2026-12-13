@@ -1,9 +1,11 @@
 #!/usr/bin/env bash
-# One-time server setup. Run on the server from the repo folder:
+# One-time server setup, after cloning the repo to /opt/paperroulette:
+#   sudo git clone https://github.com/YouMFua/mit_orcl_proj.git /opt/paperroulette
 #   sudo bash /opt/paperroulette/deploy/setup.sh
 set -euo pipefail
 
 APP=/opt/paperroulette
+[ -d "$APP/.git" ] || { echo "clone the repo to $APP first (see the top of this file)"; exit 1; }
 DOMAIN=dmytro-harvat.politechlinux.webuniverseua.com
 SITES=/etc/nginx/sites-available
 ENABLED=/etc/nginx/sites-enabled

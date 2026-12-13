@@ -116,4 +116,12 @@ Tests (no network needed, both sources are faked):
 
 ## Deployment
 
-See [deploy/README.md](deploy/README.md).
+The server runs a clone of this repo under systemd, behind Nginx. In short:
+
+```bash
+sudo git clone https://github.com/YouMFua/mit_orcl_proj.git /opt/paperroulette
+sudo bash /opt/paperroulette/deploy/setup.sh      # once
+sudo bash /opt/paperroulette/deploy/update.sh     # after every push
+```
+
+Details, file locations and the Lab 6 `api.` hand-over: [deploy/README.md](deploy/README.md).
