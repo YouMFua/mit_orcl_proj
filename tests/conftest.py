@@ -3,12 +3,12 @@ import pytest
 from fastapi.testclient import TestClient
 
 from app import auth, db, pool
-from app.sources import SourceUnavailable, arxiv
+from app.sources import SourceUnavailable, arxiv, openalex
 
 
-def make_paper(i: int, cats=("cs.LG",), day=10) -> dict:
+def make_paper(i: int, cats=("cs.LG",), day=10, source="arxiv") -> dict:
     return {
-        "source": "arxiv", "id": f"2612.{i:05d}v1", "title": f"Paper {i}", "authors": ["A. Author"],
+        "source": source, "id": f"2612.{i:05d}v1" if source == "arxiv" else f"W{i}", "title": f"Paper {i}", "authors": ["A. Author"],
         "summary": "Abstract.", "published": f"2026-12-{day:02d}T00:00:00Z", "categories": list(cats),
         "url": f"http://arxiv.org/abs/2612.{i:05d}v1", "pdf_url": None,
     }
@@ -34,6 +34,37 @@ class FakeArxiv:
         return make_paper(int(paper_id[5:10])) if paper_id.startswith("2612.") else None
 
 
+class FakeOpenAlex:
+    def __init__(self):
+        self.calls = 0
+        self.down = False
+
+    def _check(self):
+        self.calls += 1
+        if self.down:
+            raise SourceUnavailable("OpenAlex answered HTTP 503")
+
+    async def fetch_spread(self, topic, days):
+        self._check()
+        return [make_paper(i, source="openalex") for i in range(20)]
+
+    async def search(self, q, topic, days, limit):
+        self._check()
+        return [make_paper(i, source="openalex") | {"title": f"{q} result {i}"} for i in range(limit)]
+
+    async def get(self, paper_id):
+        self._check()
+        return make_paper(int(paper_id[1:]), source="openalex") if paper_id[1:].isdigit() else None
+
+
+@pytest.fixture
+def fake_openalex(monkeypatch):
+    fake = FakeOpenAlex()
+    for name in ("fetch_spread", "search", "get"):
+        monkeypatch.setattr(openalex, name, getattr(fake, name))
+    return fake
+
+
 @pytest.fixture
 def fake_arxiv(monkeypatch):
     fake = FakeArxiv()
@@ -43,7 +74,7 @@ def fake_arxiv(monkeypatch):
 
 
 @pytest.fixture
-def client(tmp_path, monkeypatch, fake_arxiv):
+def client(tmp_path, monkeypatch, fake_arxiv, fake_openalex):
     monkeypatch.setattr(db, "DB_PATH", tmp_path / "test.db")
     monkeypatch.setattr(pool, "_failed_at", {})
     monkeypatch.setattr(pool, "_locks", {})

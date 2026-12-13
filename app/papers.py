@@ -2,9 +2,9 @@
 import json
 
 from app import db
-from app.sources import arxiv
+from app.sources import arxiv, openalex
 
-SOURCES = {"arxiv": arxiv}
+SOURCES = {"arxiv": arxiv, "openalex": openalex}
 
 
 def remember(papers: list[dict]) -> None:
