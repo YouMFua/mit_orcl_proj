@@ -19,3 +19,16 @@ def test_missing_or_wrong_key_is_401(client):
 
 def test_me(client, key):
     assert client.get("/me", headers=key).json()["name"] == "test"
+
+
+def test_commit_from_git_files(tmp_path):
+    from app.version import _from_git_files
+    git = tmp_path / ".git"
+    (git / "refs/heads").mkdir(parents=True)
+    (git / "HEAD").write_text("ref: refs/heads/main\n")
+    (git / "refs/heads/main").write_text("abcdef1234567890\n")
+    assert _from_git_files(git) == "abcdef1"
+    (git / "refs/heads/main").unlink()
+    (git / "packed-refs").write_text("# pack-refs\n1234567aaaa refs/heads/main\n")
+    assert _from_git_files(git) == "1234567"
+    assert _from_git_files(tmp_path / "missing") is None
