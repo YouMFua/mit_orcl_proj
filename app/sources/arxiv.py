@@ -1,26 +1,21 @@
 """arXiv client: https://info.arxiv.org/help/api/
 
-arXiv has no "random" option, so a random paper takes two requests:
-1. ask how many papers match (read totalResults; arXiv answers 500 to
-   max_results=0, so this asks for one result and ignores it);
-2. ask for one paper at a random offset (start=N).
-The count is cached for a while so most requests need only step 2.
+fetch_spread() downloads a sample of papers from a date window, spread
+evenly across it (not just the newest ones), for app/pool.py to pick from.
 
 arXiv asks API users to wait 3 seconds between calls, so calls go through
 a lock that keeps them at least MIN_INTERVAL apart.
 """
 import asyncio
-import random
-from fnmatch import fnmatch
 import time
+from fnmatch import fnmatch
 import xml.etree.ElementTree as ET
 from datetime import datetime, timedelta, timezone
 
 import httpx
 
 API_URL = "https://export.arxiv.org/api/query"
-TIMEOUT = 15  # seconds
-COUNT_TTL = 600  # seconds to trust a cached count
+TIMEOUT = 30  # seconds; big batches can be slow
 MIN_INTERVAL = 3  # seconds between calls, per arXiv's terms of use
 
 NS = {
@@ -42,14 +37,12 @@ TOPICS = {
     "eess": ["eess.*"],
     "quantum": ["quant-ph"],
 }
-MAX_TRIES = 3  # arXiv now and then returns a paper outside the query; retry
 
 
 class SourceUnavailable(Exception):
     """arXiv did not answer or answered with something we cannot use."""
 
 
-_count_cache: dict[str, tuple[float, int]] = {}
 _lock = asyncio.Lock()
 _last_call = 0.0
 
@@ -111,32 +104,29 @@ def _parse_entry(entry: ET.Element) -> dict:
     }
 
 
-async def count(topic: str, days: int) -> int:
-    key = f"{topic}:{days}"
-    cached = _count_cache.get(key)
-    if cached and time.monotonic() - cached[0] < COUNT_TTL:
-        return cached[1]
-    root = await _fetch({"search_query": _query(topic, days), "max_results": 1})
+async def fetch_spread(topic: str, days: int, chunks: int = 3, per_chunk: int = 100) -> list[dict]:
+    """About chunks*per_chunk papers from the last `days` days, spread over the window.
+
+    The first request (newest papers) also tells us totalResults, so the
+    next ones can start at 1/3 and 2/3 of the list. arXiv now and then
+    returns a paper outside the query, so each one is checked with _in_topic.
+    """
+    query = _query(topic, days)
+    params = {"search_query": query, "max_results": per_chunk,
+              "sortBy": "submittedDate", "sortOrder": "descending"}
+    root = await _fetch({**params, "start": 0})
     total = int(root.findtext("opensearch:totalResults", "0", NS))
-    _count_cache[key] = (time.monotonic(), total)
-    return total
+    entries = root.findall("atom:entry", NS)
+    for i in range(1, chunks):
+        start = total * i // chunks
+        if start < per_chunk:  # window too small, first request already covered it
+            break
+        entries += (await _fetch({**params, "start": start})).findall("atom:entry", NS)
 
-
-async def random_paper(topic: str = "cs", days: int = 7) -> dict | None:
-    """One random paper submitted in the last `days` days, or None if there are none."""
-    total = await count(topic, days)
-    if total == 0:
-        return None
-    for _ in range(MAX_TRIES):
-        root = await _fetch({
-            "search_query": _query(topic, days),
-            "start": random.randrange(total),
-            "max_results": 1,
-            "sortBy": "submittedDate",
-        })
-        entry = root.find("atom:entry", NS)
-        if entry is not None:
-            paper = _parse_entry(entry)
-            if _in_topic(paper, topic):
-                return paper
-    raise SourceUnavailable("arXiv kept returning papers outside the requested topic")
+    papers, seen = [], set()
+    for entry in entries:
+        paper = _parse_entry(entry)
+        if paper["id"] not in seen and _in_topic(paper, topic):
+            seen.add(paper["id"])
+            papers.append(paper)
+    return papers

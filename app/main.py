@@ -1,19 +1,26 @@
 """PaperRoulette API: random and searchable STEM papers from free science APIs."""
+import logging
 from contextlib import asynccontextmanager
 
 from fastapi import Depends, FastAPI, HTTPException, Query
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import RedirectResponse
 
-from app import __version__, db
+from app import __version__, db, pool
 from app.auth import require_key
 from app.sources import arxiv
 from app.version import git_commit
 
 
+logging.basicConfig(level=logging.INFO, format="%(levelname)s:     %(name)s: %(message)s")
+logging.getLogger("httpx").setLevel(logging.WARNING)  # it logs every request at INFO
+
+
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
     db.init()
+    # fill the default pool (what the web page asks for first) in the background
+    pool.refresh_in_background("cs", 7)
     yield
 
 
@@ -69,13 +76,17 @@ async def random_paper(
     days: int = Query(7, ge=1, le=30, description="look back this many days"),
     key: dict = Depends(require_key),
 ):
-    """A random arXiv paper submitted in the last `days` days."""
+    """A random arXiv paper submitted in the last `days` days.
+
+    Picked from a pool of recent papers that is refreshed about once an hour
+    (see app/pool.py); `pool` in the response says how old that pool is.
+    """
     if topic not in arxiv.TOPICS:
         raise HTTPException(400, f"Unknown topic. Use one of: {', '.join(arxiv.TOPICS)}")
     try:
-        paper = await arxiv.random_paper(topic, days)
+        paper, pool_info = await pool.random_paper(topic, days)
     except arxiv.SourceUnavailable as e:
         raise HTTPException(503, f"{e}. Try again in a minute.")
     if paper is None:
         raise HTTPException(404, f"No {topic} papers in the last {days} days")
-    return paper
+    return {"paper": paper, "pool": pool_info}

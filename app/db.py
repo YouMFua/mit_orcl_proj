@@ -13,6 +13,15 @@ CREATE TABLE IF NOT EXISTS api_keys (
     key_hash   TEXT NOT NULL UNIQUE,
     created_at TEXT NOT NULL DEFAULT (datetime('now'))
 );
+
+-- cached arXiv papers per (topic, days), see app/pool.py
+CREATE TABLE IF NOT EXISTS paper_pool (
+    topic      TEXT NOT NULL,
+    days       INTEGER NOT NULL,
+    fetched_at REAL NOT NULL,   -- unix time
+    papers     TEXT NOT NULL,   -- JSON list
+    PRIMARY KEY (topic, days)
+);
 """
 
 
