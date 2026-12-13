@@ -2,6 +2,7 @@
 from fastapi import FastAPI
 
 from app import __version__
+from app.version import git_commit
 
 app = FastAPI(
     title="PaperRoulette API",
@@ -14,3 +15,9 @@ app = FastAPI(
 def health():
     """Liveness check: returns ok if the process is up."""
     return {"status": "ok"}
+
+
+@app.get("/version", tags=["service"])
+def version():
+    """App version (set by hand) and git commit (detected automatically)."""
+    return {"version": __version__, "commit": git_commit()}
