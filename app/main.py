@@ -13,8 +13,10 @@ from app.sources import SourceUnavailable
 from app.version import git_commit
 
 
-logging.basicConfig(level=logging.INFO, format="%(levelname)s:     %(name)s: %(message)s")
-logging.getLogger("httpx").setLevel(logging.WARNING)  # it logs every request at INFO
+# uvicorn sets up logging before importing us, so basicConfig alone would do
+# nothing under it; setting our logger's level explicitly works in both cases
+logging.basicConfig(format="%(levelname)s:     %(name)s: %(message)s")
+logging.getLogger("paperroulette").setLevel(logging.INFO)
 
 
 @asynccontextmanager
