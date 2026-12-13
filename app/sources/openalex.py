@@ -7,6 +7,7 @@ as the fallback pool source when arXiv is unavailable.
 Without a key every IP gets a small shared daily budget. A free key
 (https://openalex.org/settings/api) goes in the OPENALEX_API_KEY env var.
 """
+import asyncio
 import os
 import random
 from datetime import date, timedelta
@@ -30,7 +31,9 @@ async def _fetch(path: str, params: dict) -> dict | None:
         params["api_key"] = os.environ["OPENALEX_API_KEY"]
     try:
         async with httpx.AsyncClient(timeout=TIMEOUT) as client:
-            r = await client.get(API_URL + path, params=params)
+            r = await asyncio.wait_for(client.get(API_URL + path, params=params), TIMEOUT)
+    except asyncio.TimeoutError as e:
+        raise SourceUnavailable(f"OpenAlex did not answer within {TIMEOUT} s") from e
     except httpx.HTTPError as e:
         raise SourceUnavailable(f"OpenAlex unreachable ({e.__class__.__name__})") from e
     if r.status_code == 404:

@@ -18,7 +18,7 @@ from app.sources import SourceUnavailable
 from app.topics import TOPICS
 
 API_URL = "https://export.arxiv.org/api/query"
-TIMEOUT = 30  # seconds; big batches can be slow
+TIMEOUT = 25  # seconds for a whole request; a 100-paper batch normally takes 1-3 s
 MIN_INTERVAL = 3  # seconds between calls, per arXiv's terms of use
 
 NS = {
@@ -51,7 +51,11 @@ async def _fetch(params: dict) -> ET.Element:
             await asyncio.sleep(wait)
         try:
             async with httpx.AsyncClient(timeout=TIMEOUT, follow_redirects=True) as client:
-                r = await client.get(API_URL, params=params)
+                # httpx's timeout restarts with every byte; a throttled arXiv trickles its answer,
+                # so wait_for puts a hard limit on the whole request
+                r = await asyncio.wait_for(client.get(API_URL, params=params), TIMEOUT)
+        except asyncio.TimeoutError as e:
+            raise SourceUnavailable(f"arXiv did not answer within {TIMEOUT} s") from e
         except httpx.HTTPError as e:
             raise SourceUnavailable(f"arXiv unreachable ({e.__class__.__name__})") from e
         finally:
