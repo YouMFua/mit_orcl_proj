@@ -1,0 +1,27 @@
+"""SQLite storage. One file, no server to run."""
+import os
+import sqlite3
+from pathlib import Path
+
+# systemd sets STATE_DIRECTORY (StateDirectory=paperroulette); locally use the repo folder
+DB_PATH = Path(os.environ.get("STATE_DIRECTORY", ".")) / "paperroulette.db"
+
+SCHEMA = """
+CREATE TABLE IF NOT EXISTS api_keys (
+    id         INTEGER PRIMARY KEY,
+    name       TEXT NOT NULL,
+    key_hash   TEXT NOT NULL UNIQUE,
+    created_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+"""
+
+
+def connect() -> sqlite3.Connection:
+    conn = sqlite3.connect(DB_PATH)
+    conn.row_factory = sqlite3.Row
+    return conn
+
+
+def init() -> None:
+    with connect() as conn:
+        conn.executescript(SCHEMA)
