@@ -1,10 +1,11 @@
 """PaperRoulette API: random and searchable STEM papers from free science APIs."""
 from contextlib import asynccontextmanager
 
-from fastapi import Depends, FastAPI
+from fastapi import Depends, FastAPI, HTTPException, Query
 
 from app import __version__, db
 from app.auth import require_key
+from app.sources import arxiv
 from app.version import git_commit
 
 
@@ -42,3 +43,21 @@ def version():
 def me(key: dict = Depends(require_key)):
     """Which key is making the request."""
     return {"key_id": key["id"], "name": key["name"]}
+
+
+@app.get("/papers/random", tags=["papers"])
+async def random_paper(
+    topic: str = Query("cs", description="one of: " + ", ".join(arxiv.TOPICS)),
+    days: int = Query(7, ge=1, le=30, description="look back this many days"),
+    key: dict = Depends(require_key),
+):
+    """A random arXiv paper submitted in the last `days` days."""
+    if topic not in arxiv.TOPICS:
+        raise HTTPException(400, f"Unknown topic. Use one of: {', '.join(arxiv.TOPICS)}")
+    try:
+        paper = await arxiv.random_paper(topic, days)
+    except arxiv.SourceUnavailable as e:
+        raise HTTPException(503, f"{e}. Try again in a minute.")
+    if paper is None:
+        raise HTTPException(404, f"No {topic} papers in the last {days} days")
+    return paper
